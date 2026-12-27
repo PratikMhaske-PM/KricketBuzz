@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import List
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,7 +18,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = False
 
-    DATABASE_URL: str = "postgresql+asyncpg://krikbuzz:krikbuzz_secret@localhost:5432/krikbuzz_live"
+    DATABASE_URL: str = "postgresql://neondb_owner:npg_UL0GilxYyT5J@ep-flat-lake-borl0ehy-pooler.c-11.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
     REDIS_URL: str = "redis://localhost:6379/0"
 
     SECRET_KEY: str = "change-this-super-secret-jwt-key-in-production-min-32-chars"
@@ -50,12 +51,27 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
-        """Auto-upgrade postgres:// or postgresql:// URLs injected by PaaS providers to asyncpg."""
-        if isinstance(value, str):
-            if value.startswith("postgres://"):
-                return "postgresql+asyncpg://" + value[len("postgres://") :]
-            if value.startswith("postgresql://") and "+asyncpg" not in value:
-                return "postgresql+asyncpg://" + value[len("postgresql://") :]
+        """Auto-upgrade postgres:// or postgresql:// URLs and strip unsupported asyncpg query params."""
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if value.startswith("postgres://"):
+            value = "postgresql+asyncpg://" + value[len("postgres://") :]
+        elif value.startswith("postgresql://") and "+asyncpg" not in value:
+            value = "postgresql+asyncpg://" + value[len("postgresql://") :]
+
+        if "+asyncpg" in value:
+            parts = urlsplit(value)
+            query_items: list[tuple[str, str]] = []
+            for key, val in parse_qsl(parts.query, keep_blank_values=True):
+                low_key = key.lower()
+                if low_key == "channel_binding":
+                    continue
+                if low_key == "sslmode":
+                    query_items.append(("ssl", "require" if val.lower() in ("require", "verify-ca", "verify-full") else val))
+                    continue
+                query_items.append((key, val))
+            value = urlunsplit(parts._replace(query=urlencode(query_items)))
         return value
 
     @property

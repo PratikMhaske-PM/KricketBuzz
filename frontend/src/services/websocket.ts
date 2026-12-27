@@ -1,18 +1,25 @@
+const RENDER_WS_URL = "wss://kricketbuzz-5.onrender.com";
+
 export function buildWebSocketUrl(matchId: string, since: number): string {
   const envWs = (import.meta.env.VITE_WS_BASE_URL as string | undefined)?.trim();
   const envApi = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+  const onVercel =
+    typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app");
 
   let base: string;
-  if (envWs) {
+  if (envWs && !(onVercel && envWs.includes(".vercel.app"))) {
     base = envWs
       .replace(/\/+$/, "")
       .replace(/^https:\/\//i, "wss://")
       .replace(/^http:\/\//i, "ws://");
-  } else if (envApi) {
+  } else if (envApi && !(onVercel && envApi.includes(".vercel.app"))) {
     base = envApi
       .replace(/\/+$/, "")
       .replace(/^https:\/\//i, "wss://")
       .replace(/^http:\/\//i, "ws://");
+  } else if (onVercel) {
+    // Always route deployed Vercel frontend WebSockets straight to Render backend
+    base = RENDER_WS_URL;
   } else {
     base = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
   }

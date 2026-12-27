@@ -1,8 +1,18 @@
 export function buildWebSocketUrl(matchId: string, since: number): string {
-  const envBase = import.meta.env.VITE_WS_BASE_URL as string | undefined;
-  const base = envBase
-    ? envBase.replace(/\/+$/, "")
-    : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
+  const envWs = (import.meta.env.VITE_WS_BASE_URL as string | undefined)?.trim();
+  const envApi = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+
+  let base: string;
+  if (envWs) {
+    base = envWs.replace(/\/+$/, "");
+  } else if (envApi) {
+    base = envApi
+      .replace(/\/+$/, "")
+      .replace(/^https:\/\//i, "wss://")
+      .replace(/^http:\/\//i, "ws://");
+  } else {
+    base = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
+  }
   return `${base}/ws?matchId=${encodeURIComponent(matchId)}&since=${Math.max(0, since)}`;
 }
 

@@ -74,9 +74,25 @@ class Settings(BaseSettings):
             value = urlunsplit(parts._replace(query=urlencode(query_items)))
         return value
 
+    @field_validator("REDIS_URL", mode="before")
+    @classmethod
+    def normalize_redis_url(cls, value: str) -> str:
+        """Auto-clean accidental 'redis-cli --tls -u redis://...' prefixes for Upstash TLS."""
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if "redis://" in value or "rediss://" in value:
+            has_tls_flag = "--tls" in value
+            for prefix in ("redis-cli --tls -u ", "redis-cli -u "):
+                if value.startswith(prefix):
+                    value = value[len(prefix) :].strip()
+            if has_tls_flag and value.startswith("redis://"):
+                value = "rediss://" + value[len("redis://") :]
+        return value
+
     @property
     def cors_origins_list(self) -> List[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        return [origin.strip().rstrip("/") for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     def match_channel(self, match_id: str) -> str:
         return f"{self.REDIS_MATCH_CHANNEL_PREFIX}{match_id}"

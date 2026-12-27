@@ -4,7 +4,10 @@ export function buildWebSocketUrl(matchId: string, since: number): string {
 
   let base: string;
   if (envWs) {
-    base = envWs.replace(/\/+$/, "");
+    base = envWs
+      .replace(/\/+$/, "")
+      .replace(/^https:\/\//i, "wss://")
+      .replace(/^http:\/\//i, "ws://");
   } else if (envApi) {
     base = envApi
       .replace(/\/+$/, "")

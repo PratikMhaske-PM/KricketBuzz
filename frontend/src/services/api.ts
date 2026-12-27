@@ -19,7 +19,17 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (
+      typeof response.data === "string" &&
+      response.data.trimStart().toLowerCase().startsWith("<!doctype html")
+    ) {
+      return Promise.reject(
+        new Error("API URL returned HTML instead of JSON. Check VITE_API_BASE_URL."),
+      );
+    }
+    return response;
+  },
   (error) => {
     if (error.response?.status === 401) {
       const path = window.location.pathname;

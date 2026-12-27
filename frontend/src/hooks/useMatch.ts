@@ -13,7 +13,7 @@ export function useMatches() {
     queryKey: ["matches"],
     queryFn: async () => {
       const { data } = await api.get<MatchSummary[]>("/api/matches");
-      return data;
+      return Array.isArray(data) ? data : [];
     },
     placeholderData: keepPreviousData,
     staleTime: 5000,
@@ -63,7 +63,7 @@ export function useInitialChat(matchId: string) {
     queryKey: ["chat", matchId],
     queryFn: async () => {
       const { data } = await api.get<ChatMessage[]>(`/api/matches/${matchId}/chat?limit=60`);
-      return data;
+      return Array.isArray(data) ? data : [];
     },
     staleTime: 20000,
   });

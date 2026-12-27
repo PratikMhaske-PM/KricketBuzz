@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
@@ -30,12 +31,16 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Starting %s (%s)...", settings.APP_NAME, settings.ENVIRONMENT)
 
-    # Connect Redis & start WebSocket Pub/Sub fan-out listener
+    is_vercel = bool(os.getenv("VERCEL"))
+    is_render = bool(os.getenv("RENDER"))
+
+    # Connect Redis & start WebSocket Pub/Sub fan-out listener (skip long-lived listener on Vercel serverless)
     try:
         await redis_manager.connect()
     except Exception as exc:
         logger.warning("Initial Redis connect failed: %s", exc)
-    await ws_manager.start()
+    if not is_vercel:
+        await ws_manager.start()
 
     # Seed initial admin user & matches idempotently
     try:
@@ -45,11 +50,16 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as exc:
         logger.warning("Startup seed skipped (run migrations first?): %s", exc)
 
-    # Optional embedded simulator (only when running single-container without dedicated worker)
+    # Embedded simulator + commentary worker:
+    # - NEVER run inside ephemeral Vercel serverless functions.
+    # - Run when EMBEDDED_SIMULATOR=true, or automatically on single-service Render deploys
+    #   (safe with multiple instances/workers thanks to the Redis distributed leader lock).
     stop_event = asyncio.Event()
     bg_tasks: list[asyncio.Task[None]] = []
-    if settings.EMBEDDED_SIMULATOR:
-        logger.info("EMBEDDED_SIMULATOR=true -> launching leader-elected simulator & commentary worker.")
+    if is_vercel:
+        logger.info("Vercel serverless detected -> skipping background simulator and Pub/Sub listener.")
+    elif settings.EMBEDDED_SIMULATOR or is_render:
+        logger.info("Launching leader-elected simulator & commentary worker (interval=%.2fs).", settings.SIMULATOR_INTERVAL_SECONDS)
         simulator = DemoSimulator()
         bg_tasks.append(asyncio.create_task(simulator.run(stop_event)))
         bg_tasks.append(asyncio.create_task(run_commentary_worker(stop_event)))

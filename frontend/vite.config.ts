@@ -7,12 +7,15 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": {
-        target: "http://localhost:8000",
+        target: "https://kricketbuzz-5.onrender.com",
         changeOrigin: true,
+        secure: true,
       },
       "/ws": {
-        target: "ws://localhost:8000",
+        target: "wss://kricketbuzz-5.onrender.com",
         ws: true,
+        changeOrigin: true,
+        secure: true,
       },
     },
   },

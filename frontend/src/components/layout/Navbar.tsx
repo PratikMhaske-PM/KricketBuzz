@@ -61,7 +61,7 @@ export function Navbar() {
           <NavLink to="/" end className={navLinkClass}>
             Home
           </NavLink>
-          <NavLink to="/matches" className={navLinkClass}>
+          <NavLink to="/matches" end className={navLinkClass}>
             Matches
           </NavLink>
           <NavLink to="/matches/demo" className={navLinkClass}>
